@@ -1,0 +1,12 @@
+# Signing keys and built binaries stay out of the repo
+*.keystore
+*.jks
+*.apk
+*.idsig
+*.zip
+classes/
+dex-out/
+gen/
+compiled.zip
+app-unsigned.apk
+app-aligned.apk

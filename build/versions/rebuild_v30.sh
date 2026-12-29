@@ -1,0 +1,50 @@
+# v30: FULL AUDIT build (user asked for v30, skip 29) — web HTML fully audited (backup/restore/invoice/install/everything), MainActivity unchanged from v28 (MediaScanner fix kept), AndroidManifest audited clean for fresh install on Android 8 (no sharedUserId/installLocation/uses-feature, only INTERNET + WRITE_EXTERNAL_STORAGE maxSdk 28). Version 30/1.30, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing.
+# v28: REAL backup-download fix for Android 8 — saveBytesToDownloads API < 29 branch now verifies the written file on disk and registers it with MediaScannerConnection.scanFile() (success toast only after scan confirms), so the file appears in Downloads at once instead of being invisible until a restart; same scan+verify in writeShareableFile API < 29 branch. Version 28/1.28, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing. Web content is the latest exported artifact HTML (bottom Backup & Restore card: Save/Import buttons side by side, info text below).
+# v27: backup download fix - backup links only intercept when AndroidBlob bridge exists, nativeBackupFallback clicks the real modal link on bridge/FileReader failure, saveFileGeneric uses off-screen anchor (not display:none). MainActivity unchanged (v20-v26 chooser kept). Version 27/1.27, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing. Web content is the latest exported artifact HTML.
+# v25: topbar arrow/back button (appBackBtn) removed + new entries first (newest-first sort, unshift on save). MainActivity unchanged (v20-v24 chooser kept). Version 25/1.25, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing. Web content is the latest exported artifact HTML.
+# v24: all app text in standard English (web UI + native toasts/chooser titles) and invoice thank-you moved to the start (once, after the header; footer now shows only Invoice No + Serial). MainActivity toasts translated to English; chooser/bridges/back handling unchanged. Version 24/1.24, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing. Web content is the latest exported artifact HTML.
+# v23: card Invoice button boro + dan pashe amber (#E89B1C, 54px) ar menubar theke Activity Log item sorano (Log page nije thik ache, profile menu + History button diye khole). MainActivity unchanged (v20-v22 chooser kept). Version 23/1.23, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing. Web content is the latest exported artifact HTML.
+# v23: splash screen - full-screen green overlay with big logo + shop name, 2.5s progress bar, fade/scale out to login/setup, tap-to-skip, 400ms reduced-motion. MainActivity unchanged (v20/v21 chooser kept). Version 23/1.23, minSdk 24, target SDK 34, same debug keystore, v1+v2+v3 signing. Web content is the latest exported artifact HTML.
+# (v13 shipped with NO versionCode at all), target SDK lowered 36 -> 34, and
+# v1 signing enabled alongside v2+v3 so old Android accepts the update.
+# Web content is the exported v15 artifact HTML (Backup Share + Invoice);
+# MainActivity.java adds the native shareBackup/shareFile bridge on top of v13/v14.
+set -e
+cd ~/bhai-bon-apk-build/manual
+export JAVA_HOME=~/jdk17
+export PATH="$JAVA_HOME/bin:$PATH"
+BT=~/android-sdk/build-tools/34.0.0
+AJ=~/android-sdk/platforms/android-34/android.jar
+SRC=~/workspace/your_files/bhai-bon-electronics-and-furniture/bhai-bon-electronics-and-furniture.html
+
+cp "$SRC" assets/index.html
+echo "index.html bytes: $(wc -c < assets/index.html)"
+
+rm -rf classes dex-out gen compiled.zip app-unsigned.apk app-aligned.apk Bhai-Bon-Electronics-And-Furniture.apk Bhai-Bon-Electronics-And-Furniture.apk.idsig
+mkdir -p classes dex-out gen
+
+"$BT/aapt2" compile --dir res -o compiled.zip
+"$BT/aapt2" link -o app-unsigned.apk -I "$AJ" --manifest AndroidManifest.xml --min-sdk-version 24 --target-sdk-version 34 --version-code 30 --version-name 1.30 --auto-add-overlay --java gen -R compiled.zip
+
+javac -encoding UTF-8 --release 8 -cp "$AJ" -d classes java/com/bhaibon/electronics/MainActivity.java
+# d8 every compiled class (MainActivity + anonymous classes + BlobBridge nested class)
+"$BT/d8" --lib "$AJ" --output dex-out $(find classes -name '*.class')
+
+python3 - <<'PY'
+import zipfile
+with zipfile.ZipFile('app-unsigned.apk', 'a', zipfile.ZIP_DEFLATED) as z:
+    z.write('assets/index.html', 'assets/index.html')
+    z.write('dex-out/classes.dex', 'classes.dex')
+print("added assets/index.html and classes.dex")
+PY
+
+"$BT/zipalign" -f 4 app-unsigned.apk app-aligned.apk
+"$BT/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --ks debug.keystore --ks-pass pass:android --key-pass pass:android --ks-key-alias bhaibon --out Bhai-Bon-Electronics-And-Furniture.apk app-aligned.apk
+
+cp Bhai-Bon-Electronics-And-Furniture.apk ~/workspace/your_files/bhai-bon-apk/Bhai-Bon-Electronics-And-Furniture.apk
+echo "=== final ==="
+ls -lh Bhai-Bon-Electronics-And-Furniture.apk ~/workspace/your_files/bhai-bon-apk/Bhai-Bon-Electronics-And-Furniture.apk
+"$BT/aapt2" dump badging Bhai-Bon-Electronics-And-Furniture.apk > /tmp/badging.txt
+head -n 12 /tmp/badging.txt
+"$BT/apksigner" verify -v Bhai-Bon-Electronics-And-Furniture.apk
+unzip -l Bhai-Bon-Electronics-And-Furniture.apk | grep -E "assets/index.html|classes.dex|AndroidManifest"
